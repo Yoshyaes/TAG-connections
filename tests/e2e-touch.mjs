@@ -189,7 +189,9 @@ async function touchRun(browser, { w, h, kit, kit10 = false, tag }) {
 
   // Targets.
   const btns = await page.$$eval('.tag-action-btn', els => els.map(e => ({ t: e.textContent.trim(), h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width })));
-  check(T('Shuffle, Deselect All, Submit present'), btns.map(b => b.t).join('|') === 'Shuffle|Deselect All|Submit', JSON.stringify(btns));
+  // Visual pass B10: "Deselect All" reads "Clear", and Submit says what it
+  // needs ("Pick 4") until four tiles are picked.
+  check(T('Shuffle, Clear, Submit (Pick 4) present'), btns.map(b => b.t).join('|') === 'Shuffle|Clear|Pick 4', JSON.stringify(btns));
   check(T('action buttons >= 44px tall and wide'), btns.every(b => b.h >= 44 && b.w >= 44), JSON.stringify(btns));
   const tileH = await page.$eval(tileSel(1), e => e.getBoundingClientRect().height);
   check(T('tiles >= 44px tall'), tileH >= 44, String(tileH));
@@ -270,7 +272,8 @@ async function touchRun(browser, { w, h, kit, kit10 = false, tag }) {
   await shot(page, `${tag}-03-one-away`);
   await page.waitForTimeout(650);
   check(T('selection kept after the wrong guess'), (await selectedIds(page)).length === 4);
-  const dots = () => page.$$eval('#tag-connections-root .w-3.h-3', els => els.filter(e => e.style.border).length);
+  // Spent lives (visual pass B7: stars, not dots).
+  const dots = () => page.$$eval('#tag-connections-root .tc-life.is-lost', els => els.length);
   check(T('one mistake spent'), (await dots()) === 1);
   if (kit) check(T('mistake haptic (fail)'), (await hapticLog(page)).includes('fail'), JSON.stringify(await hapticLog(page)));
 
@@ -292,7 +295,7 @@ async function touchRun(browser, { w, h, kit, kit10 = false, tag }) {
   check(T('solve: four tiles collapse'), collapsing === 4, String(collapsing));
   await page.waitForTimeout(150);
   await shot(page, `${tag}-05-collapse`);
-  await page.waitForSelector('.animate-flip-in');
+  await page.waitForSelector('[data-group-bar] .tc-bar');
   await page.waitForTimeout(600);
   check(T('solve: group bar shown, 12 tiles left'), (await page.$$eval('[data-tile-id]', e => e.length)) === 12);
   if (kit) check(T('solve haptic (success)'), (await hapticLog(page)).includes('success'), JSON.stringify(await hapticLog(page)));
@@ -327,7 +330,7 @@ async function touchRun(browser, { w, h, kit, kit10 = false, tag }) {
   check(T('page still scrolls when the swipe starts outside the grid'), s1 > s0 + 50, `${s0} -> ${s1}`);
 
   // Finish the puzzle: arcade_round_complete once, result solved.
-  await page.tap('.tag-action-btn >> text=Deselect All');
+  await page.tap('.tag-action-btn >> text=Clear');
   check(T('Deselect All clears, then disables itself'), (await selectedIds(page)).length === 0 && (await deselState()).dis);
   for (const g of [2, 3, 4]) {
     for (let k = 1; k <= 4; k++) await page.tap(tileSel((g - 1) * 4 + k));

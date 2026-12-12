@@ -1,4 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion';
+import { TIERS, TIER_ORDER } from '../lib/tiers';
+import { TierBadge } from './Icons';
 
 export default function RulesModal({ onClose, touch = false }) {
   return (
@@ -48,18 +50,15 @@ export default function RulesModal({ onClose, touch = false }) {
             className="w-full flex flex-col gap-2 text-[13px] text-left"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <div className="flex items-center gap-2">
-              <span>🟢</span><span>Straightforward</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span>🔵</span><span>Medium</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span>🟣</span><span>Tricky</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span>🟡</span><span>Devious</span>
-            </div>
+            {/* A4: tier badges drawn in code (one to three stars, then a
+                crown) in each tier's colour, so the order is never colour
+                alone. */}
+            {TIER_ORDER.map(c => (
+              <div key={c} className="flex items-center gap-2">
+                <TierBadge color={c} size={22} />
+                <span>{TIERS[c].name}</span>
+              </div>
+            ))}
           </div>
 
           <p

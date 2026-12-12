@@ -1,0 +1,907 @@
+/* ==========================================================================
+   TAG Connections visual pass (2026-12). "Every group is a constellation."
+   Loaded after index.css (main.jsx), so at equal specificity these win.
+   Plan items in comments (design/visual-pass-2026-12-11/02-plan.md).
+
+   Specificity: every rule is scoped to #tag-connections-root, and the tile
+   rules go through `.tag-grid .tag-tile`, so they outrank the theme's own
+   `#tag-connections-root .tag-tile-selected {... !important}` block in
+   app.css whichever file loads last.
+
+   Motion: selecting, a group solving, a wrong guess and the finish each get
+   one short, quiet beat. All of it is off under prefers-reduced-motion
+   (bottom of this file): the end states are the same, only the movement goes.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   B3 + A1: the board sits on a framed night-sky panel.
+   If an image fails, the gradient underneath still frames the board.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-board {
+  position: relative;
+  padding: 14px 16px 18px;
+  border-radius: 20px;
+  border: 1px solid #2A3148;
+  background:
+    radial-gradient(120% 70% at 50% 45%, rgba(11, 15, 26, 0.55), rgba(11, 15, 26, 0.1) 70%),
+    url('./art/bg.webp') center / cover no-repeat,
+    linear-gradient(180deg, #141936, #0B0F1A);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 20px 60px rgba(0, 0, 0, 0.45),
+    0 0 80px rgba(124, 77, 255, 0.1);
+}
+@media (max-width: 480px) {
+  #tag-connections-root .tc-board {
+    /* Borrow back the route's side padding so tiles keep their width. */
+    width: calc(100% + 20px);
+    margin-inline: -10px;
+    padding: 10px 8px 16px;
+    border-radius: 16px;
+    background:
+      radial-gradient(120% 60% at 50% 45%, rgba(11, 15, 26, 0.5), rgba(11, 15, 26, 0.1) 70%),
+      url('./art/bgm.webp') center / cover no-repeat,
+      linear-gradient(180deg, #141936, #0B0F1A);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   B8 + A2: the banner (number, date, streak, title, Archive pill).
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 66px;
+  margin: 0 0 4px;
+  padding: 9px 12px 9px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background:
+    linear-gradient(90deg, rgba(11, 15, 26, 0.9) 0%, rgba(11, 15, 26, 0.72) 42%, rgba(11, 15, 26, 0.25) 72%, rgba(11, 15, 26, 0.55) 100%),
+    url('./art/hero.webp') center 42% / cover no-repeat,
+    #151A2B;
+}
+#tag-connections-root .tc-banner-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+#tag-connections-root .tc-banner-num {
+  margin: 0;
+  font-family: 'Bungee', 'Space Grotesk', sans-serif;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #F0F2F7;
+}
+#tag-connections-root .tc-banner-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+#tag-connections-root .tc-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--tier-blue);
+}
+#tag-connections-root .tc-banner-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--accent-hi);
+}
+#tag-connections-root .tc-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+#tag-connections-root .tc-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 242, 247, 0.22);
+  background: rgba(11, 15, 26, 0.6);
+  color: #F0F2F7;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+#tag-connections-root .tc-pill:hover {
+  border-color: var(--accent-primary);
+  background: rgba(11, 15, 26, 0.8);
+}
+@media (max-width: 480px) {
+  #tag-connections-root .tc-banner { min-height: 70px; padding: 10px 10px 10px 12px; }
+  #tag-connections-root .tc-banner-num { font-size: 17px; }
+}
+
+/* --------------------------------------------------------------------------
+   B3: tiles as lit keycaps (a lighter face, a top highlight, a dark bottom
+   edge), so they read as pieces, not holes. The face colour is a
+   background-color so hover can still change it.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tag-grid { gap: 9px; }
+#tag-connections-root .tag-grid .tag-tile {
+  background-color: #232A4A !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.12) 100%) !important;
+  border: 2px solid rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 3px 0 #080B14,
+    0 8px 18px rgba(0, 0, 0, 0.35) !important;
+  color: #F0F2F7 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.005em !important;
+  /* index.css transitions `all`, which animated font-size too: the board
+     fit (B2) then measured a stale size. Only the visual states ease. */
+  transition-property: background-color, border-color, box-shadow, color, transform, opacity !important;
+}
+#tag-connections-root .tag-grid.tc-fitting .tag-tile { transition: none !important; }
+@media (max-width: 480px) {
+  /* Every pixel of width goes to the words. */
+  #tag-connections-root .tag-grid { gap: 7px; }
+  #tag-connections-root .tag-grid .tag-tile { padding-left: 2px !important; padding-right: 2px !important; }
+}
+@media (min-width: 481px) {
+  #tag-connections-root .tag-grid .tag-tile { min-height: 60px !important; }
+}
+@media (hover: hover) {
+  #tag-connections-root .tag-grid .tag-tile:not(:disabled):hover {
+    background-color: #2D3660 !important;
+  }
+}
+
+/* Selecting: the tile lifts into a cyan-lit key with a quick spring, and a
+   ring of light leaves it. */
+#tag-connections-root .tag-grid .tag-tile.tag-tile-selected {
+  background-color: #1B4A58 !important;
+  border-color: var(--accent-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    0 0 0 1px rgba(34, 197, 212, 0.25),
+    0 0 22px rgba(34, 197, 212, 0.45),
+    0 3px 0 #080B14 !important;
+  transform: translateY(-2px) !important;
+  animation: tcPick 280ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+#tag-connections-root .tag-grid .tag-tile.tag-tile-selected::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--accent-hi);
+  opacity: 0;
+  pointer-events: none;
+  animation: tcRing 460ms ease-out;
+}
+@keyframes tcPick {
+  0% { scale: 0.94; }
+  55% { scale: 1.05; }
+  100% { scale: 1; }
+}
+@keyframes tcRing {
+  0% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.14); }
+}
+
+/* B7: a wrong guess. The four tiles flash ember at full strength and shake
+   (the board no longer fades to 60%, which read as "loading"). */
+#tag-connections-root .tag-grid .tag-tile.animate-shake {
+  border-color: var(--ember) !important;
+  box-shadow: 0 0 20px rgba(255, 107, 61, 0.5), 0 3px 0 #080B14 !important;
+  animation: shake 420ms ease-in-out;
+}
+#tag-connections-root .tag-grid .tag-tile .animate-red-flash {
+  border-radius: 8px;
+  animation: tcEmberFlash 560ms ease-out forwards;
+}
+@keyframes tcEmberFlash {
+  0% { background-color: rgba(255, 107, 61, 0.9); }
+  35% { background-color: rgba(255, 107, 61, 0.55); }
+  100% { background-color: rgba(255, 107, 61, 0); }
+}
+#tag-connections-root .tag-grid .tag-tile.tag-tile-disabled {
+  opacity: 1 !important;
+}
+
+/* A group solving: the four tiles take the tier colour and slide together
+   (tileCollapse, unchanged), now lit and in ink. */
+#tag-connections-root .tag-grid .tag-tile.tag-tile-solving {
+  background-color: var(--solve-color) !important;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 50%) !important;
+  border-color: transparent !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.18), 0 3px 0 rgba(0, 0, 0, 0.35) !important;
+  transform: none !important;
+  animation: tileCollapse 420ms cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+#tag-connections-root .tag-grid .tag-tile.tag-tile-solving::after { display: none; }
+
+/* "One away!" pops in with a little bounce. */
+#tag-connections-root .tag-toast-oneAway {
+  animation: tcToastPop 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes tcToastPop {
+  0% { opacity: 0; scale: 0.7; translate: 0 6px; }
+  100% { opacity: 1; scale: 1; translate: 0 0; }
+}
+
+/* --------------------------------------------------------------------------
+   B6: threads of light between the picked tiles (Threads.jsx).
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-threads {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+  /* Light adds to what is under it: where a thread crosses a word the white
+     letters stay white, so the line never cuts into the text. */
+  mix-blend-mode: screen;
+}
+#tag-connections-root .tc-thread line {
+  stroke-linecap: round;
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: 0;
+  animation: tcDraw 280ms ease-out both;
+}
+#tag-connections-root .tc-thread-glow {
+  stroke: #5FE0EC;
+  stroke-opacity: 0.55;
+  stroke-width: 5;
+}
+#tag-connections-root .tc-thread-core {
+  stroke: #C9FAFF;
+  stroke-width: 1.6;
+}
+#tag-connections-root .tc-thread-star {
+  animation: tcTwinkleIn 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+#tag-connections-root .tc-thread-star-glow {
+  fill: #5FE0EC;
+  animation: tcStarBreath 2.6s ease-in-out 420ms infinite;
+}
+#tag-connections-root .tc-thread-star-core { fill: #F2FEFF; }
+#tag-connections-root .tc-threads.is-wrong { animation: tcFlicker 460ms ease-out; }
+#tag-connections-root .tc-threads.is-wrong .tc-thread-glow { stroke: var(--ember); stroke-opacity: 0.75; }
+#tag-connections-root .tc-threads.is-wrong .tc-thread-core { stroke: #FFE2D6; }
+#tag-connections-root .tc-threads.is-wrong .tc-thread-star-glow { fill: var(--ember); }
+#tag-connections-root .tc-threads.is-wrong .tc-thread-star-core { fill: #FFF1EA; }
+@keyframes tcDraw {
+  from { stroke-dashoffset: var(--len); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes tcTwinkleIn {
+  0% { opacity: 0; transform: scale(0.2) rotate(-60deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes tcStarBreath {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+@keyframes tcFlicker {
+  0% { opacity: 1; }
+  30% { opacity: 0.35; }
+  60% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   B7: lives as four stars.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-lives {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#tag-connections-root .tc-lives-label {
+  font: 700 11px/1 'Space Grotesk', sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+#tag-connections-root .tc-lives-stars {
+  display: flex;
+  gap: 6px;
+}
+#tag-connections-root .tc-life {
+  display: inline-flex;
+  color: #FFC93C;
+  filter: drop-shadow(0 0 5px rgba(255, 201, 60, 0.45));
+  transition: color 300ms, opacity 300ms, transform 300ms;
+}
+#tag-connections-root .tc-life.is-lost {
+  color: #56618A;
+  opacity: 0.55;
+  transform: translateY(3px);
+  filter: none;
+}
+/* A star lost in front of the player: it flares ember, tips, and drops. */
+#tag-connections-root .tc-life.is-dropping {
+  animation: tcLifeLost 760ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@keyframes tcLifeLost {
+  0% { color: #FFC93C; opacity: 1; transform: none; filter: drop-shadow(0 0 10px rgba(255, 107, 61, 0.9)); }
+  25% { color: #FF6B3D; opacity: 1; transform: scale(1.3) rotate(-14deg); filter: drop-shadow(0 0 12px rgba(255, 107, 61, 0.9)); }
+  100% { color: #56618A; opacity: 0.55; transform: translateY(3px) rotate(0deg) scale(1); filter: none; }
+}
+/* The last life breathes. */
+#tag-connections-root .tc-life.is-last {
+  animation: tcLastLife 1.8s ease-in-out infinite;
+}
+@keyframes tcLastLife {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(255, 201, 60, 0.35)); }
+  50% { transform: scale(1.14); filter: drop-shadow(0 0 12px rgba(255, 201, 60, 0.85)); }
+}
+
+/* --------------------------------------------------------------------------
+   B10 + B1: buttons. Steel for Shuffle / Clear / Share, cyan with ink for
+   the one action that matters, and a dashed "Pick 4" while it waits.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-btn-steel,
+#tag-connections-root .tc-btn-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms, color 150ms, opacity 150ms, box-shadow 150ms;
+}
+#tag-connections-root .tc-btn-steel {
+  background: linear-gradient(180deg, #252C4A, #1C2238);
+  border: 1px solid #333D60;
+  color: #E3E8F2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 0 #080B14;
+}
+#tag-connections-root .tc-btn-steel:not(:disabled):hover { border-color: #4A5788; }
+#tag-connections-root .tc-btn-steel:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#tag-connections-root .tc-btn-cta {
+  border: 0;
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent-primary));
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #127C86, 0 0 20px rgba(34, 197, 212, 0.35);
+}
+#tag-connections-root .tc-btn-cta:not(:disabled):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #127C86, 0 0 28px rgba(34, 197, 212, 0.55);
+}
+#tag-connections-root .tc-btn-cta:disabled {
+  background: transparent;
+  border: 1.5px dashed #3F4A6E;
+  color: var(--text-soft);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
+/* The fourth pick: Submit lights up with one small pop. */
+#tag-connections-root .tc-btn-cta.is-ready {
+  animation: tcReady 520ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes tcReady {
+  0% { scale: 0.9; filter: brightness(1.35); }
+  60% { scale: 1.05; }
+  100% { scale: 1; filter: none; }
+}
+#tag-connections-root .tc-btn-cta.is-done,
+#tag-connections-root .tc-btn-steel.is-done {
+  animation: tcReady 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+#tag-connections-root .tc-btn-results { padding-left: 24px; padding-right: 24px; }
+
+/* --------------------------------------------------------------------------
+   B4 + B5: solved bars as lit constellations, in TAG's tier colours.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-bar {
+  --glow: rgba(34, 197, 212, 0.35);
+  position: relative;
+  overflow: hidden;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  border-radius: 12px;
+  text-align: center;
+  color: var(--ink);
+  background-color: var(--bar);
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 42%, rgba(0, 0, 0, 0.1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 0 26px var(--glow);
+}
+#tag-connections-root .tc-bar-t2 { --glow: rgba(255, 201, 60, 0.3); }
+#tag-connections-root .tc-bar-t3 { --glow: rgba(255, 138, 61, 0.32); }
+#tag-connections-root .tc-bar-t4 { --glow: rgba(255, 79, 184, 0.35); }
+#tag-connections-root .tc-bar-sky {
+  position: absolute;
+  right: 4px;
+  top: 6px;
+  width: 112px;
+  height: 57px;
+  pointer-events: none;
+}
+#tag-connections-root .tc-bar-line {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-opacity: 0.4;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+#tag-connections-root .tc-bar-star {
+  fill: #FFFFFF;
+  fill-opacity: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+#tag-connections-root .tc-bar-tier,
+#tag-connections-root .tc-bar-name,
+#tag-connections-root .tc-bar-items { position: relative; z-index: 1; }
+#tag-connections-root .tc-bar-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 11px/1.2 'Space Grotesk', sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(11, 15, 26, 0.74);
+}
+#tag-connections-root .tc-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+#tag-connections-root .tc-pips span {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.4px solid currentColor;
+}
+#tag-connections-root .tc-pips span.is-on { background: currentColor; }
+#tag-connections-root .tc-bar-name {
+  font-family: 'Bungee', 'Space Grotesk', sans-serif;
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+#tag-connections-root .tc-bar-items {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(11, 15, 26, 0.86);
+}
+@media (max-width: 480px) {
+  #tag-connections-root .tc-bar { padding: 9px 12px 11px; }
+  #tag-connections-root .tc-bar-sky { width: 84px; height: 43px; opacity: 0.55; }
+  #tag-connections-root .tc-bar-name { font-size: 15px; }
+  #tag-connections-root .tc-bar-items { font-size: 13px; }
+}
+
+/* A bar restored from a save, or an answer revealed after a loss: it fades
+   up into place (revealed answers one after another). */
+#tag-connections-root .tc-bar.is-restored {
+  animation: tcBarIn 420ms ease-out backwards;
+}
+@keyframes tcBarIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The group just solved: the bar lands with a little weight, a band of
+   light sweeps across it, and its constellation draws itself star by star. */
+#tag-connections-root .tc-bar.is-fresh {
+  animation: tcBarLand 560ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+#tag-connections-root .tc-bar::after,
+#tag-connections-root .tc-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+#tag-connections-root .tc-bar.is-fresh::after {
+  animation: tcSweep 900ms 140ms ease-out forwards;
+}
+#tag-connections-root .tc-bar.is-fresh .tc-bar-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tcLineDraw 700ms 220ms ease-out forwards;
+}
+#tag-connections-root .tc-bar.is-fresh .tc-bar-star {
+  animation: tcStarOn 520ms calc(240ms + var(--i) * 120ms) cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes tcBarLand {
+  0% { opacity: 0.3; transform: scale(1.06); filter: brightness(1.4); }
+  60% { opacity: 1; transform: scale(0.99); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes tcSweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+@keyframes tcLineDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes tcStarOn {
+  0% { fill-opacity: 0; transform: scale(0.2); }
+  60% { fill-opacity: 1; transform: scale(1.6); }
+  100% { fill-opacity: 0.6; transform: scale(1); }
+}
+
+/* The finish: once the last group lands, light runs down all four bars in
+   turn and the panel glows once, then the results card opens. */
+#tag-connections-root .tc-board.is-finale {
+  animation: tcBoardGlow 1400ms ease-out 450ms;
+}
+#tag-connections-root .tc-board.is-finale [data-group-bar] .tc-bar::before {
+  animation: tcSweep 800ms ease-in-out forwards;
+}
+#tag-connections-root .tc-board.is-finale [data-group-bar]:nth-of-type(1) .tc-bar::before { animation-delay: 520ms; }
+#tag-connections-root .tc-board.is-finale [data-group-bar]:nth-of-type(2) .tc-bar::before { animation-delay: 620ms; }
+#tag-connections-root .tc-board.is-finale [data-group-bar]:nth-of-type(3) .tc-bar::before { animation-delay: 720ms; }
+#tag-connections-root .tc-board.is-finale [data-group-bar]:nth-of-type(4) .tc-bar::before { animation-delay: 820ms; }
+@keyframes tcBoardGlow {
+  0% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 20px 60px rgba(0, 0, 0, 0.45), 0 0 80px rgba(124, 77, 255, 0.1); }
+  40% { box-shadow: inset 0 0 0 1px rgba(95, 224, 236, 0.35), 0 20px 60px rgba(0, 0, 0, 0.45), 0 0 90px rgba(255, 79, 184, 0.28); }
+  100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 20px 60px rgba(0, 0, 0, 0.45), 0 0 80px rgba(124, 77, 255, 0.1); }
+}
+
+/* --------------------------------------------------------------------------
+   B9 + A3: the results card.
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-results-scrim { background: rgba(6, 9, 16, 0.82); }
+#tag-connections-root .tc-results {
+  gap: 14px;
+  padding: 0 22px 20px;
+  border-radius: 20px;
+  border: 1px solid #2A3148;
+  background: #151A2B;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 60px rgba(124, 77, 255, 0.14);
+}
+#tag-connections-root .tc-results-art {
+  align-self: stretch;
+  flex: none;
+  height: 176px;
+  margin: 0 -22px -36px;
+  border-radius: 20px 20px 0 0;
+  background:
+    url('./art/win.webp') center 38% / cover no-repeat,
+    linear-gradient(180deg, #1B2147, #151A2B);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+  animation: tcArtIn 900ms ease-out both;
+}
+#tag-connections-root .tc-results.is-loss .tc-results-art {
+  background:
+    url('./art/loss.webp') center 40% / cover no-repeat,
+    linear-gradient(180deg, #1B2147, #151A2B);
+}
+@keyframes tcArtIn {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: none; }
+}
+#tag-connections-root .tc-results-head { position: relative; }
+#tag-connections-root .tc-results-title {
+  margin: 0;
+  font-family: 'Bungee', 'Space Grotesk', sans-serif;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #5FE0EC, #FFC93C 50%, #FF4FB8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tcTitlePop 600ms 200ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+#tag-connections-root .tc-results.is-loss .tc-results-title {
+  background: linear-gradient(90deg, #FFC93C, #FF8A3D 55%, #FF4FB8);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+@keyframes tcTitlePop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+#tag-connections-root .tc-results-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+#tag-connections-root .tc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+#tag-connections-root .tc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid #2F3858;
+  background: #1E2438;
+  color: #E3E8F2;
+  font: 700 12px/1 'Space Grotesk', sans-serif;
+  animation: tcFadeUp 400ms 380ms ease-out both;
+}
+#tag-connections-root .tc-chip-stars { display: inline-flex; gap: 1px; }
+#tag-connections-root .tc-chip-stars svg { color: #56618A; }
+#tag-connections-root .tc-chip-stars svg.is-on { color: #FFC93C; }
+@keyframes tcFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+#tag-connections-root .tc-share {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #2A3148;
+  background: #0E1222;
+}
+#tag-connections-root .tc-share-h {
+  font: 700 12px/1 'Space Grotesk', sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+#tag-connections-root .tc-share-grid { display: grid; gap: 5px; }
+#tag-connections-root .tc-share-row {
+  display: grid;
+  grid-template-columns: repeat(4, 26px);
+  gap: 5px;
+}
+#tag-connections-root .tc-share-row i {
+  display: block;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--sq, #3A4566);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+  animation: tcSquareIn 380ms var(--d, 0ms) cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+#tag-connections-root .tc-share-row i.is-unknown { background: #3A4566; }
+@keyframes tcSquareIn {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: none; }
+}
+#tag-connections-root .tc-share-text {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #2A3148;
+  background: #0B0F1A;
+  color: #F0F2F7;
+  font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  resize: none;
+}
+#tag-connections-root .tc-btn-wide { padding-top: 0; padding-bottom: 0; }
+
+/* On a loss, the four answers, one after another. */
+#tag-connections-root .tc-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#tag-connections-root .tc-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: center;
+  color: var(--ink);
+  background-color: var(--bar);
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 45%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  animation: tcFadeUp 380ms var(--d, 0ms) ease-out both;
+}
+#tag-connections-root .tc-answer-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 400 13px/1.2 'Bungee', 'Space Grotesk', sans-serif;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+#tag-connections-root .tc-answer .tc-pips { color: rgba(11, 15, 26, 0.7); }
+#tag-connections-root .tc-answer .tc-pips span { width: 6px; height: 6px; }
+#tag-connections-root .tc-answer-items {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(11, 15, 26, 0.86);
+}
+
+/* Today's board, with the player's own row picked out. */
+#tag-connections-root .tc-board-list {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #2A3148;
+  background: #0E1222;
+}
+#tag-connections-root .tc-board-list-h {
+  margin: 0 0 6px;
+  font: 700 12px/1 'Space Grotesk', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+#tag-connections-root .tc-board-list ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+#tag-connections-root .tc-board-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #F0F2F7;
+}
+#tag-connections-root .tc-board-list li.is-you {
+  background: rgba(34, 197, 212, 0.14);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+  font-weight: 700;
+}
+#tag-connections-root .tc-rank { width: 18px; color: var(--text-secondary); }
+#tag-connections-root .tc-rank-meta { color: var(--text-secondary); }
+#tag-connections-root .tc-login {
+  border: 1px solid #2A3148;
+  background: #1E2438;
+}
+#tag-connections-root .tc-results-close {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+#tag-connections-root .tc-results-close:hover { color: #F0F2F7; }
+
+/* --------------------------------------------------------------------------
+   B11: archive cards (centred, with how you did that day).
+   -------------------------------------------------------------------------- */
+#tag-connections-root .tc-archive-card {
+  min-height: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px 11px;
+  border-radius: 12px;
+  border: 1px solid #2A3148;
+  background: linear-gradient(180deg, #1E2440, #171C30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 0 #080B14;
+  color: #F0F2F7;
+  text-decoration: none;
+  transition: transform 150ms, border-color 150ms;
+}
+#tag-connections-root .tc-archive-card:hover {
+  border-color: #3F4A6E;
+  transform: translateY(-2px);
+}
+#tag-connections-root .tc-archive-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+#tag-connections-root .tc-archive-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 22px;
+}
+#tag-connections-root .tc-archive-date {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+#tag-connections-root .tc-archive-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+#tag-connections-root .tc-archive-strip i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--sq);
+  opacity: 0.18;
+}
+#tag-connections-root .tc-archive-strip i.is-lit { opacity: 1; }
+#tag-connections-root .tc-badge { flex: none; display: block; }
+
+/* --------------------------------------------------------------------------
+   Reduced motion: every beat above off. End states are unchanged.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #tag-connections-root .tag-grid .tag-tile.tag-tile-selected,
+  #tag-connections-root .tag-grid .tag-tile.tag-tile-selected::after,
+  #tag-connections-root .tag-grid .tag-tile.animate-shake,
+  #tag-connections-root .tag-grid .tag-tile .animate-red-flash,
+  #tag-connections-root .tag-grid .tag-tile.tag-tile-solving,
+  #tag-connections-root .tag-toast-oneAway,
+  #tag-connections-root .tc-thread line,
+  #tag-connections-root .tc-thread-star,
+  #tag-connections-root .tc-thread-star-glow,
+  #tag-connections-root .tc-threads.is-wrong,
+  #tag-connections-root .tc-life,
+  #tag-connections-root .tc-btn-cta,
+  #tag-connections-root .tc-btn-steel,
+  #tag-connections-root .tc-bar,
+  #tag-connections-root .tc-bar::before,
+  #tag-connections-root .tc-bar::after,
+  #tag-connections-root .tc-bar-line,
+  #tag-connections-root .tc-bar-star,
+  #tag-connections-root .tc-board.is-finale,
+  #tag-connections-root .tc-results-art,
+  #tag-connections-root .tc-results-title,
+  #tag-connections-root .tc-chip,
+  #tag-connections-root .tc-share-row i,
+  #tag-connections-root .tc-answer {
+    animation: none !important;
+  }
+  #tag-connections-root .tag-grid .tag-tile .animate-red-flash { display: none; }
+  #tag-connections-root .tc-bar.is-fresh .tc-bar-line { stroke-dashoffset: 0; }
+  #tag-connections-root .tc-life,
+  #tag-connections-root .tc-pill,
+  #tag-connections-root .tc-archive-card {
+    transition: none;
+  }
+  #tag-connections-root .tc-archive-card:hover { transform: none; }
+}

@@ -160,6 +160,9 @@ function tag_connections_shortcode($atts) {
             'userId'  => get_current_user_id(),
             'isAdmin' => current_user_can('manage_options'),
             'mode'    => 'game',
+            // Visual pass B9: lets the results card highlight the player's
+            // own row on today's board (matched by display name; '' for guests).
+            'displayName' => is_user_logged_in() ? wp_get_current_user()->display_name : '',
         ]);
     }
 

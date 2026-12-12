@@ -2,23 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MAX_MISTAKES } from '../hooks/usePuzzle';
 import { isLoggedIn } from '../lib/api';
+import { TIERS, UNKNOWN_EMOJI } from '../lib/tiers';
+import { CopyIcon, CheckIcon, ShareIcon } from './Icons';
 
-// Tier N always pairs with this color name in every puzzle's content
-// (class-database.php / puzzle-content.php) — a stable content contract,
-// not a guess. This is also the shared glyph vocabulary the Arcade's other
-// share grids (Rank Arena) reuse, so a stranger recognizes the shape across
-// games.
-const TIER_EMOJI = {
-  green: '🟩',
-  blue: '🟦',
-  purple: '🟪',
-  gold: '🟨',
-};
+// Tier N always pairs with the same color name in every puzzle's content
+// (class-database.php / puzzle-content.php), a stable content contract.
+// Visual pass B4: the squares follow TAG's own ramp (lib/tiers.js), cool
+// to hot: 🟦 Straightforward, 🟨 Medium, 🟧 Tricky, 🟪 Devious.
+const TIER_EMOJI = Object.fromEntries(Object.entries(TIERS).map(([k, t]) => [k, t.emoji]));
 
 const SHARE_URL = 'https://www.twoaveragegamers.com/connections/';
 
 export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory, solved }) {
   const [copyState, setCopyState] = useState('idle'); // idle | copied | shared | error
+  // After a failed copy the raw text stays on screen to copy by hand.
+  const [showText, setShowText] = useState(false);
   const containerRef = useRef(null);
 
   // Board resolution scrolls the share block into view — most relevant on
@@ -45,9 +43,8 @@ export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory
   // happened. A wrong guess mixes colors from whichever groups those tiles
   // actually belong to; a correct guess is a solid row. This is what makes
   // the mistakes part of the story instead of erasing them.
-  const rows = (guessHistory || []).map(attempt =>
-    attempt.ids.map(id => TIER_EMOJI[itemColorById[id]] || '⬜').join('')
-  );
+  const colorRows = (guessHistory || []).map(attempt => attempt.ids.map(id => itemColorById[id] || null));
+  const rows = colorRows.map(r => r.map(c => TIER_EMOJI[c] || UNKNOWN_EMOJI).join(''));
 
   // "Lives remaining," not groups solved or mistakes made: a perfect game
   // leaves all 4 standing, a loss (all 4 mistakes spent) leaves 0.
@@ -96,6 +93,7 @@ export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory
   async function handleCopy() {
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
       setCopyState('error');
+      setShowText(true);
       setTimeout(() => setCopyState('idle'), 2000);
       return;
     }
@@ -105,6 +103,7 @@ export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory
       trackShare('copy');
     } catch {
       setCopyState('error');
+      setShowText(true);
     }
     setTimeout(() => setCopyState('idle'), 2000);
   }
@@ -125,58 +124,65 @@ export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory
 
   return (
     <div ref={containerRef} className="flex flex-col items-center gap-4 w-full">
-      {/* Preview */}
-      <div
-        className="w-full rounded-tile p-4 text-center font-mono text-[14px] leading-relaxed whitespace-pre-line"
-        style={{
-          backgroundColor: 'var(--bg-primary)',
-          color: 'var(--text-primary)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        {shareText}
+      {/* Visual pass B9: the guesses drawn as real coloured squares (the
+          text that gets copied is unchanged in shape, emoji and all). Each
+          row is one guess; the squares pop in row by row. */}
+      <div className="tc-share" aria-label={`Your guesses, TAG Connections number ${puzzleNumber}`} role="img">
+        <div className="tc-share-h" aria-hidden="true">TAG Connections #{puzzleNumber}</div>
+        <div className="tc-share-grid" aria-hidden="true">
+          {colorRows.map((r, ri) => (
+            <div key={ri} className="tc-share-row">
+              {r.map((c, ci) => (
+                <i
+                  key={ci}
+                  className={c ? '' : 'is-unknown'}
+                  style={{ '--sq': c && TIERS[c] ? TIERS[c].css : undefined, '--d': `${ri * 90 + ci * 35}ms` }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Copy / share buttons */}
       <div className="flex gap-3 w-full">
         <button
+          type="button"
           onClick={handleCopy}
-          className="flex-1 px-6 py-3 rounded-tile text-[14px] font-semibold transition-all duration-150"
-          style={{
-            backgroundColor: copyState === 'copied' ? 'var(--tier-green)' : 'var(--accent-primary)',
-            color: 'var(--ink)',
-          }}
+          className={`tc-btn-cta tc-btn-wide flex-1 px-6 rounded-tile text-[14px] font-semibold${copyState === 'copied' ? ' is-done' : ''}`}
         >
+          {copyState === 'copied' ? <CheckIcon /> : <CopyIcon />}
           {copyState === 'copied' ? 'Copied!' : 'Copy Result'}
         </button>
         {canNativeShare && (
           <button
+            type="button"
             onClick={handleNativeShare}
-            className="flex-1 px-6 py-3 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{
-              backgroundColor: copyState === 'shared' ? 'var(--tier-green)' : 'var(--bg-card)',
-              color: copyState === 'shared' ? '#0F0F14' : 'var(--text-primary)',
-              border: copyState === 'shared' ? 'none' : '1px solid var(--border)',
-            }}
+            className={`tc-btn-steel tc-btn-wide flex-1 px-6 rounded-tile text-[14px] font-semibold${copyState === 'shared' ? ' is-done' : ''}`}
           >
+            {copyState === 'shared' ? <CheckIcon /> : <ShareIcon />}
             {copyState === 'shared' ? 'Shared!' : 'Share'}
           </button>
         )}
       </div>
-      {copyState === 'error' && (
-        <p className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>
-          Couldn't copy automatically — select the text above and copy it manually.
-        </p>
+      {showText && (
+        <>
+          <p className="text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+            Couldn't copy automatically. Select the text below and copy it.
+          </p>
+          <textarea
+            readOnly
+            className="tc-share-text"
+            value={shareText}
+            rows={rows.length + 5}
+            onFocus={(e) => e.target.select()}
+          />
+        </>
       )}
 
-      {/* C11: the Header's Archive link already exists, but this is the
-          moment a player is most likely to want it -- right after finishing
-          today's puzzle, not buried in a persistent nav row. */}
-      <Link
-        to="/archive"
-        className="text-[13px] font-semibold underline"
-        style={{ color: 'var(--text-secondary)' }}
-      >
+      {/* C11: the moment a player is most likely to want the archive is
+          right after finishing today's puzzle. */}
+      <Link to="/archive" className="tc-pill">
         See past puzzles →
       </Link>
     </div>

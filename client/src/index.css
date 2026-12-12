@@ -29,10 +29,10 @@
      content contract), repainted in TAG's own ramp, cool to hot:
      green = tier 1 Straightforward (cyan), blue = 2 Medium (gold),
      purple = 3 Tricky (ember), gold = 4 Devious (magenta). */
-  --tier-green: #22C55E;
-  --tier-blue: #3B82F6;
-  --tier-purple: #A855F7;
-  --tier-gold: #EAB308;
+  --tier-green: #22C5D4;
+  --tier-blue: #FFC93C;
+  --tier-purple: #FF8A3D;
+  --tier-gold: #FF4FB8;
   --ember: #FF6B3D;
   font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   color: var(--text-primary);

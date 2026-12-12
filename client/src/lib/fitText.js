@@ -23,6 +23,8 @@ export function fitBoard(grid) {
   });
   const fits = () => runs.every(r => r.words.every(w => w.getBoundingClientRect().width <= r.room + 0.5));
   let fs = grid.clientWidth < 440 ? BASE_PX.phone : BASE_PX.wide;
+  // No transitions while measuring: each step must read its real size.
+  grid.classList.add('tc-fitting');
   grid.classList.remove('tc-fit-floor');
   grid.style.setProperty('--tc-fs', `${fs}px`);
   while (fs > FLOOR_PX && !fits()) {
@@ -30,6 +32,7 @@ export function fitBoard(grid) {
     grid.style.setProperty('--tc-fs', `${fs}px`);
   }
   grid.classList.toggle('tc-fit-floor', !fits());
+  grid.classList.remove('tc-fitting');
   return fs;
 }
 

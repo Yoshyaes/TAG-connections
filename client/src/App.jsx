@@ -26,7 +26,9 @@ export default function App() {
         <Route
           path="/"
           element={
-            <div className="w-full max-w-game mx-auto px-4 py-6 flex flex-col items-center">
+            // pt-2 (was py-6): the board panel carries its own frame and padding,
+            // so the board starts about 16px higher (visual pass B8).
+            <div className="w-full max-w-game mx-auto px-4 pt-2 pb-6 flex flex-col items-center">
               <PuzzleGrid />
             </div>
           }

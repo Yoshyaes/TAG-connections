@@ -6,17 +6,14 @@ import MistakeTracker from './MistakeTracker';
 import ResultsModal from './ResultsModal';
 import RulesModal from './RulesModal';
 import Header from './Header';
+import Threads from './Threads';
+import { ShuffleIcon, ClearIcon } from './Icons';
+import { tierOf } from '../lib/tiers';
 import { usePuzzle } from '../hooks/usePuzzle';
 import { haptic, applyDragSelect, isTouchInput, juicePop, startCoach, coachSeen, COACH_KEY } from '../lib/touch';
 import { useBoardFit } from '../lib/fitText';
 
 const RULES_SEEN_KEY = 'tag_connections_seen_rules';
-const TIER_BG = {
-  green: 'var(--tier-green)',
-  blue: 'var(--tier-blue)',
-  purple: 'var(--tier-purple)',
-  gold: 'var(--tier-gold)',
-};
 // A drag only claims a tile once the finger is this far inside it, so a
 // stroke that grazes a corner on its way past does not pick it up.
 const DRAG_INSET_PX = 10;
@@ -277,6 +274,14 @@ export default function PuzzleGrid({ date = null }) {
   const countdown = useNextPuzzleCountdown();
   const gridRef = useRef(null);
   const rootRef = useRef(null);
+  const hostRef = useRef(null);
+  // How many groups were already solved when this board loaded (a resumed
+  // or finished game). Bars past that count were solved here, in front of
+  // the player, and get the landing beat; the rest just fade in.
+  const loadedCountRef = useRef(null);
+  if (!loading && loadedCountRef.current === null) loadedCountRef.current = solvedGroups.length;
+  const loadedCount = loadedCountRef.current ?? 0;
+  const foundCount = guessHistory.filter(g => g.correct).length;
 
   // A light tick on every tap-toggle, fired inside the click / pointerup so
   // iOS allows it.
@@ -304,7 +309,13 @@ export default function PuzzleGrid({ date = null }) {
     shuffle();
   }, [shuffle]);
   const solvingIds = solving ? solving.ids : [];
-  const solveColor = solving ? (TIER_BG[solving.color] || 'var(--accent-primary)') : null;
+  const solveTier = solving ? tierOf(solving.color) : null;
+  const solveColor = solving ? (solveTier ? solveTier.css : 'var(--accent-primary)') : null;
+  // The finish: the last group solved here (not on a reload) runs the
+  // board's closing cascade before the results card opens.
+  const finale = isComplete && loadedCount < solvedGroups.length;
+  const picked = selectedIds.length;
+  const submitLabel = picked >= 4 ? 'Submit' : picked === 0 ? 'Pick 4' : `Pick ${4 - picked} more`;
 
   // Show results modal when game ends
   useEffect(() => {
@@ -372,11 +383,16 @@ export default function PuzzleGrid({ date = null }) {
   }
 
   return (
-    <div ref={rootRef} className="w-full flex flex-col items-center gap-3">
+    <div
+      ref={rootRef}
+      className={`tc-board w-full flex flex-col items-center gap-3${finale ? ' is-finale' : ''}${isFailed ? ' is-failed' : ''}`}
+    >
       {/* Header with puzzle info */}
       <Header
         puzzleNumber={puzzle?.id}
         puzzleDate={puzzle?.puzzle_date}
+        puzzleTitle={puzzle?.title}
+        isArchive={!!date}
         onOpenRules={() => setShowRules(true)}
       />
 
@@ -385,7 +401,11 @@ export default function PuzzleGrid({ date = null }) {
       {/* Solved groups */}
       {solvedGroups.map((group, i) => (
         <div key={group.id} className="w-full" data-group-bar="">
-          <GroupReveal group={group} index={i} />
+          <GroupReveal
+            group={group}
+            index={i < loadedCount ? i : Math.max(0, i - Math.max(loadedCount, foundCount))}
+            fresh={i >= loadedCount && i < foundCount}
+          />
         </div>
       ))}
 
@@ -393,7 +413,7 @@ export default function PuzzleGrid({ date = null }) {
           the top edge of the grid instead of sitting in the flow, so the
           board never jumps down when it appears. */}
       {items.length > 0 && (
-        <div className="w-full relative">
+        <div ref={hostRef} className="w-full relative tc-grid-host">
           <div className="tag-toast-slot" role="status" aria-live="polite" data-one-away={oneAway ? '1' : undefined}>
             {toast && (
               <div key={toast.n} className={`tag-toast tag-toast-${toast.kind}`}>
@@ -418,6 +438,14 @@ export default function PuzzleGrid({ date = null }) {
               />
             ))}
           </div>
+          <Threads
+            hostRef={hostRef}
+            gridRef={gridRef}
+            selectedIds={selectedIds}
+            layoutKey={items.map(it => it.id).join(',')}
+            wrong={wrongIds.length > 0}
+            hidden={!!solving || !(isPlaying || isSubmitting)}
+          />
         </div>
       )}
 
@@ -429,46 +457,37 @@ export default function PuzzleGrid({ date = null }) {
       {/* Action buttons. They stay on screen (disabled) while a guess
           resolves, so the page below the grid does not jump each guess. */}
       {(isPlaying || isSubmitting) && (
-        <div className="w-full flex justify-center gap-2 mt-2">
+        <div className="tc-actions w-full flex justify-center gap-2 mt-2">
           <button
             type="button"
             onClick={onShuffle}
             disabled={!isPlaying}
-            className="tag-action-btn px-4 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{
-              backgroundColor: 'transparent',
-              color: 'var(--text-secondary)',
-              border: '1px solid var(--border)',
-            }}
+            className="tag-action-btn tc-btn-steel px-4 rounded-tile text-[14px] font-semibold"
           >
+            <ShuffleIcon />
             Shuffle
           </button>
+          {/* "Clear" (was "Deselect All"): shorter, so the row fits a phone
+              with room to spare. The accessible name says what it does. */}
           <button
             type="button"
             onClick={onDeselectAll}
             disabled={!isPlaying || selectedIds.length === 0}
-            className="tag-action-btn px-4 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{
-              backgroundColor: 'transparent',
-              color: 'var(--text-secondary)',
-              border: '1px solid var(--border)',
-            }}
+            aria-label="Clear selection"
+            className="tag-action-btn tc-btn-steel px-4 rounded-tile text-[14px] font-semibold"
           >
-            Deselect All
+            <ClearIcon />
+            Clear
           </button>
+          {/* Disabled Submit says what it needs instead of sitting there as
+              a dark slab. */}
           <button
             type="button"
             onClick={onSubmit}
             disabled={!canSubmit}
-            className="tag-action-btn tag-action-primary px-6 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{
-              backgroundColor: canSubmit ? 'var(--accent-primary)' : 'var(--bg-surface)',
-              color: canSubmit ? 'var(--ink)' : 'var(--text-secondary)',
-              cursor: canSubmit ? 'pointer' : 'default',
-              opacity: canSubmit ? 1 : 0.5,
-            }}
+            className={`tag-action-btn tag-action-primary tc-btn-cta px-6 rounded-tile text-[14px] font-semibold${canSubmit ? ' is-ready' : ''}`}
           >
-            Submit
+            {submitLabel}
           </button>
         </div>
       )}
@@ -478,9 +497,9 @@ export default function PuzzleGrid({ date = null }) {
       {(isComplete || isFailed) && !showResults && (
         <div className="w-full flex flex-col items-center gap-2 mt-2">
           <button
+            type="button"
             onClick={() => setShowResults(true)}
-            className="px-6 py-2.5 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ink)' }}
+            className="tc-btn-cta tc-btn-results px-6 rounded-tile text-[14px] font-semibold"
           >
             {isComplete ? 'Solved' : 'Game Over'} &middot; View results
           </button>

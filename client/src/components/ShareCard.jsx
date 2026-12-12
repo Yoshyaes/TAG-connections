@@ -144,7 +144,7 @@ export default function ShareCard({ puzzle, solvedGroups, mistakes, guessHistory
           className="flex-1 px-6 py-3 rounded-tile text-[14px] font-semibold transition-all duration-150"
           style={{
             backgroundColor: copyState === 'copied' ? 'var(--tier-green)' : 'var(--accent-primary)',
-            color: copyState === 'copied' ? '#0F0F14' : 'var(--text-primary)',
+            color: 'var(--ink)',
           }}
         >
           {copyState === 'copied' ? 'Copied!' : 'Copy Result'}

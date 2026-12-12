@@ -73,7 +73,7 @@ export default function RulesModal({ onClose, touch = false }) {
           <button
             onClick={onClose}
             className="px-8 py-3 rounded-tile text-[14px] font-semibold mt-1"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ink)' }}
           >
             Got it
           </button>

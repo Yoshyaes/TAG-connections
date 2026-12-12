@@ -8,6 +8,7 @@ import RulesModal from './RulesModal';
 import Header from './Header';
 import { usePuzzle } from '../hooks/usePuzzle';
 import { haptic, applyDragSelect, isTouchInput, juicePop, startCoach, coachSeen, COACH_KEY } from '../lib/touch';
+import { useBoardFit } from '../lib/fitText';
 
 const RULES_SEEN_KEY = 'tag_connections_seen_rules';
 const TIER_BG = {
@@ -286,6 +287,7 @@ export default function PuzzleGrid({ date = null }) {
 
   useDragSelect(gridRef, { enabled: isPlaying, selectedIds, items, setSelection, onTap: onToggle });
   useSolveCollapse(gridRef, solving);
+  useBoardFit(gridRef, puzzle ? `${puzzle.id}|${puzzle.puzzle_date}` : '', items.length > 0);
   useSolvePop(rootRef, { count: solvedGroups.length, loading, isFailed });
   useFirstVisitCoach(gridRef, { ready: isPlaying && !showRules && !showResults && items.length >= 4 });
   // Deselect All and Submit tick in-gesture like the tiles (Shuffle taps).
@@ -350,7 +352,7 @@ export default function PuzzleGrid({ date = null }) {
             <a
               href={upgradeUrl}
               className="inline-block mt-2 px-5 py-2.5 rounded-tile text-[14px] font-semibold"
-              style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
+              style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ink)' }}
             >
               See pricing
             </a>
@@ -461,7 +463,7 @@ export default function PuzzleGrid({ date = null }) {
             className="tag-action-btn tag-action-primary px-6 rounded-tile text-[14px] font-semibold transition-all duration-150"
             style={{
               backgroundColor: canSubmit ? 'var(--accent-primary)' : 'var(--bg-surface)',
-              color: canSubmit ? 'var(--text-primary)' : 'var(--text-secondary)',
+              color: canSubmit ? 'var(--ink)' : 'var(--text-secondary)',
               cursor: canSubmit ? 'pointer' : 'default',
               opacity: canSubmit ? 1 : 0.5,
             }}
@@ -478,7 +480,7 @@ export default function PuzzleGrid({ date = null }) {
           <button
             onClick={() => setShowResults(true)}
             className="px-6 py-2.5 rounded-tile text-[14px] font-semibold transition-all duration-150"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ink)' }}
           >
             {isComplete ? 'Solved' : 'Game Over'} &middot; View results
           </button>

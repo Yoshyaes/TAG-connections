@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 
 export default function Tile({ item, isSelected, isWrong, isSolving = false, solveColor = null, onToggle, disabled }) {
   const [shaking, setShaking] = useState(false);
@@ -11,15 +11,9 @@ export default function Tile({ item, isSelected, isWrong, isSolving = false, sol
     }
   }, [isWrong]);
 
-  // Auto-shrink font for long text. Thresholds lowered from 16/10 -- at the
-  // 12px floor (C6) single words of exactly 9-10 characters ("Alchemist",
-  // "Blacksmith") were falling just outside the old 10-char cutoff and
-  // wrapping mid-word instead of shrinking.
+  // Text size is set for the whole board at once (useBoardFit), so a long
+  // word no longer gets its own smaller size or breaks mid-word.
   const text = item.text;
-  const len = text.length;
-  let sizeClass = '';
-  if (len > 14) sizeClass = 'tag-tile-text-xs';
-  else if (len > 8) sizeClass = 'tag-tile-text-sm';
 
   return (
     <button
@@ -47,7 +41,13 @@ export default function Tile({ item, isSelected, isWrong, isSolving = false, sol
       {shaking && (
         <div className="absolute inset-0 rounded-tile animate-red-flash pointer-events-none" />
       )}
-      <span className={`tag-tile-text ${sizeClass}`}>{text}</span>
+      <span className="tag-tile-text">
+        {/* Each word is an unbreakable run, so a line can only break at a
+            space (never inside "Permadeath", nor at the hyphen in "Run-Based"). */}
+        {text.split(' ').map((w, i) => (
+          <Fragment key={i}>{i > 0 ? ' ' : null}<span className="tc-word">{w}</span></Fragment>
+        ))}
+      </span>
     </button>
   );
 }

@@ -7,20 +7,34 @@
    the surrounding theme. Previously the `*` reset and `html, body` rules
    leaked into the theme and broke its desktop nav. */
 
+/* Visual pass 2026-12: the look lives here, in one place. These are the
+   arcade shell's own tokens (the theme's app.css used to re-token this root
+   from the old violet "Neon Monolith" set to these; now the game ships them
+   itself, so the theme block is redundant and a colour changes in one file).
+   --ink is the dark text that goes on every bright fill (cyan buttons, the
+   toast, tier bars): near-white on cyan was 1.87:1, ink on cyan is 9.1:1. */
 #tag-connections-root {
-  --bg-primary: #0F0F14;
-  --bg-card: #1A1A24;
-  --bg-surface: #22222E;
-  --accent-primary: #7C4DFF;
-  --accent-secondary: #00E5FF;
-  --text-primary: #F0F0FF;
-  --text-secondary: #9090AA;
-  --border: #2E2E3E;
+  --bg-primary: #0B0F1A;
+  --bg-card: #151A2B;
+  --bg-surface: #1E2438;
+  --accent-primary: #22C5D4;
+  --accent-secondary: #5FE0EC;
+  --accent-hi: #5FE0EC;
+  --ink: #0B0F1A;
+  --text-primary: #F0F2F7;
+  --text-secondary: #8B95A8;
+  --text-soft: #B8C1D6;
+  --border: #2A3148;
+  /* Tier colours by the colour NAME puzzles and saved games store (a stable
+     content contract), repainted in TAG's own ramp, cool to hot:
+     green = tier 1 Straightforward (cyan), blue = 2 Medium (gold),
+     purple = 3 Tricky (ember), gold = 4 Devious (magenta). */
   --tier-green: #22C55E;
   --tier-blue: #3B82F6;
   --tier-purple: #A855F7;
   --tier-gold: #EAB308;
-  font-family: 'Inter', system-ui, sans-serif;
+  --ember: #FF6B3D;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -125,7 +139,7 @@
   user-select: none !important;
   -webkit-user-select: none !important;
   transition: all 100ms ease-out !important;
-  font-family: 'Inter', system-ui, sans-serif !important;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif !important;
   font-weight: 600 !important;
   text-align: center !important;
   line-height: 1.25 !important;
@@ -237,10 +251,11 @@
   padding: 6px 16px;
   border-radius: 10px;
   font-size: 13px;
-  font-weight: 600;
-  background-color: var(--accent-primary);
-  color: var(--text-primary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+  /* B1: ink on cyan (white on cyan was 1.87:1). */
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent-primary));
+  color: var(--ink);
+  box-shadow: 0 0 18px rgba(34, 197, 212, 0.4), 0 4px 16px rgba(0, 0, 0, 0.45);
   animation: toastIn 160ms ease-out;
 }
 #tag-connections-root .tag-toast-repeat {
@@ -260,8 +275,12 @@
 .tag-tile-text {
   position: relative !important;
   z-index: 1 !important;
-  word-break: break-word !important;
-  overflow-wrap: break-word !important;
+  /* B2: never break inside a word. Lines break at spaces only; the whole
+     board shares one size, the largest at which every word fits whole
+     (useBoardFit sets --tc-fs on the grid). */
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: manual !important;
   white-space: normal !important;
   overflow: visible !important;
   text-overflow: clip !important;
@@ -271,18 +290,21 @@
   -webkit-box-orient: unset !important;
 }
 
-/* Auto-shrink for long item names. The max(12px, ...) floor (C6) means this
-   has no effect at all on the two narrow breakpoints below, where the base
-   size is already 12-13px and 0.85/0.75 of that resolves under the floor --
-   the shrink gets cancelled out exactly where long words most need it. The
-   real fix for those two breakpoints is reclaiming horizontal room via
-   tighter tile padding instead (below); this still helps at the >=481px
-   breakpoint, where 0.85em of 15px clears the floor normally. */
-.tag-tile-text-sm {
-  font-size: max(12px, 0.85em) !important;
+/* B2: one text size per board. useBoardFit measures every word at the
+   board's base size and steps the whole grid down together until the longest
+   word fits whole, so "Permadeath" never becomes "Permadeat / h" and no tile
+   is set smaller than its neighbours. Only a word too long to fit even at
+   the floor may wrap, and then with a hyphen. */
+#tag-connections-root .tag-grid .tag-tile {
+  font-size: var(--tc-fs, 15px) !important;
 }
-.tag-tile-text-xs {
-  font-size: max(12px, 0.75em) !important;
+#tag-connections-root .tag-tile-text .tc-word {
+  white-space: nowrap;
+}
+#tag-connections-root .tag-grid.tc-fit-floor .tag-tile-text .tc-word {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 /* Responsive tile font sizing */
@@ -298,7 +320,7 @@
 
 /* Game container — scope all game styles to avoid WP conflicts */
 #tag-connections-root {
-  font-family: 'Inter', system-ui, sans-serif !important;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif !important;
   color: var(--text-primary) !important;
   -webkit-font-smoothing: antialiased !important;
 }
@@ -335,4 +357,12 @@
   #tag-connections-root .tag-action-btn:not(:disabled):active {
     scale: none;
   }
+}
+
+/* B2: the theme's `[role=dialog] .rounded-tile { word-break: break-all }`
+   cut the share preview mid-word ("abo / ut", "co / nnections"). Words wrap
+   whole; only a string longer than the line (the URL) may break. */
+#tag-connections-root [role=dialog] .rounded-tile {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
 }

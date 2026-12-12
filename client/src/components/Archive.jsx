@@ -80,7 +80,7 @@ export default function Archive() {
           <a
             href={upgradeUrl || '/pricing/'}
             className="px-4 py-2 rounded-tile text-[13px] font-semibold"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--text-primary)' }}
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--ink)' }}
           >
             See pricing
           </a>

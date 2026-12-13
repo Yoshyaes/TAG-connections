@@ -103,7 +103,7 @@ export default function Archive() {
             </span>
           </div>
           <a
-            href={upgradeUrl || '/pricing/'}
+            href={upgradeUrl || '/founding/'}
             className="tc-btn-cta px-4 rounded-tile text-[13px] font-semibold"
           >
             See pricing

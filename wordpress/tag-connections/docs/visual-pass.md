@@ -4,7 +4,7 @@ Built 2026-12-12 from `02-plan.md`, with Fred's answers in `03-decisions.md` (bo
 The idea: **every group is a constellation.** The board sits on a night sky, picking tiles draws a thread of light between them,
 and each solved group lands as a lit bar in TAG's own colours.
 
-Branch `feat/visual-pass-2026-12-11` in this repo (Yoshyaes/TAG-connections). Not pushed, not deployed.
+Branch `feat/visual-pass-2026-12-11` in this repo (Yoshyaes/TAG-connections). Live on production since 2026-12-13 (see "Deployed" below).
 
 ## What changed
 
@@ -85,6 +85,26 @@ Bundle: JS 324 KB to 333 KB (108 KB gzipped), CSS 16 KB to 37 KB (7.5 KB gzipped
    removed whenever the theme next ships.
 5. Upload the new `connections-poster.jpg` / `connections-og-1200x630.jpg` wherever the hub card and the page's featured image use
    the old ones.
+
+## Deployed (2026-12-13)
+
+Fred approved the pass and said to put it live. What went up:
+
+- **Bundle** `index-BW5xLvFE.js` / `index-A1mVXDRF.css` plus the art (`bg`, `bgm`, `hero`, `win`, `loss` webp) and the new
+  `dist/index.html`, built from `0d5bce4`. That commit merges `fix/copy-2026-11-21` first: production had been running that
+  branch's build (`index-DbDP-yxx.js`, no em dashes, upgrade links to `/founding/`) since 2026-11-21, and `main` did not have it.
+- **`tag-connections.php`** with the three `displayName` lines, applied to production's own copy (LF), nothing else changed.
+- **`includes/` untouched**: the deploy folder was built from a copy of production's plugin taken minutes before, so its
+  `class-rest-api.php` and `puzzle-content.php` (newer than this repo's in places) went back up byte for byte. The older
+  bundles (`index-BC_0aRTt.js`, `index-DbDP-yxx.js`, `index-DOpUgK6I.js`) stay in `dist/assets/` for any cached page.
+- Staging first (`/home/master/tag_backups/tag-connections.bak.20261213-122646` on the staging app), then production
+  (backup `/home/master/tag_backups/tag-connections.bak.20261213-122730`). No Breeze flush; `/connections/` and `/arcade/` were
+  cleared by `scripts/publish/purge_pages.py` (Breeze files, Varnish, Cloudflare prefix).
+- Checked as a visitor at 1366x900 and on an iPhone 13 profile: new board, banner, tiles fit with no overflow, star lives,
+  zero page errors, no failed requests; PHP error log clean.
+
+To roll back the plugin: restore that backup folder over `wp-content/plugins/tag-connections` (file-only, no database change)
+and clear `/connections/` the same way.
 
 ## Rolling back
 

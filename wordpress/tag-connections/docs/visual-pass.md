@@ -106,6 +106,30 @@ Fred approved the pass and said to put it live. What went up:
 To roll back the plugin: restore that backup folder over `wp-content/plugins/tag-connections` (file-only, no database change)
 and clear `/connections/` the same way.
 
+## Answers after a loss (2026-12-18)
+
+A player asked to see the right answers after running out of lives. The game already asked for every group after the
+fourth miss, but `/puzzle/reveal` let only signed-in players in (route permission plus a miss count kept only for
+accounts), so a guest who lost got a frozen board and no answers.
+
+- **Server** (`includes/class-rest-api.php`): the reveal route is open to guests. `reveal_all_groups` still answers only
+  after four server-counted misses or a stored result. A guest's misses are counted under a hash of their address
+  (`CF-Connecting-IP`, trusted because the origin lock lets only Cloudflare in). A faked address starts at zero, so it
+  gains nothing. A player can still lose on purpose as a guest to see the answers, then sign in; every daily game has
+  that hole.
+- **Board**: an "Out of lives. Here are the answers." toast, then the missed groups land one at a time (1.2 s lead,
+  900 ms apart; all at once under reduced motion). Each is dimmer and labelled "Missed". The results card waits for
+  them and labels them too. If the answers can't be fetched, the board says so with a Try again button. A lost game saved
+  before its answers arrived fills them in on load.
+- **Bundle** `index-DoBFkZVL.js` / `index-9Y6mk15V.css`.
+- **Checks**: vitest 18/18 (4 new). Locally, against the saved page with stubbed calls, on desktop and phone: the
+  reveal, then a forced failure and retry. On production, a server test from a made-up guest address: 403 before any
+  miss, 403 after three, 200 with four groups after four, 403 for another address. Then a real guest loss on the live
+  page on a phone profile: four misses, reveal 200, four "Missed" bars, results card, no page errors.
+- **Backups**: production `/home/master/tag_backups/tag-connections.bak.20261218-105454` (before this change) and
+  `...-105808` (the first pass, before the route fix). Staging `...-105402` and `...-105937`.
+- **Rolling back**: put the 20261218-105454 backup back as the plugin folder, then purge `/connections/`.
+
 ## Rolling back
 
 - Whole pass: `git revert` the two visual-pass commits (or redeploy the previous `dist/`, `index-BC_0aRTt.js`, still in the deploy

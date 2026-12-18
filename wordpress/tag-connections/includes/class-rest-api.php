@@ -70,12 +70,13 @@ class TAG_Connections_REST_API {
             'permission_callback' => '__return_true',
         ]);
 
+        // Open to guests since 2026-12-18: reveal_all_groups itself only
+        // answers after four server-counted misses (a hashed address for a
+        // guest) or a stored result, so a loss shows the answers to everyone.
         register_rest_route(self::NAMESPACE, '/puzzle/reveal', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'reveal_all_groups'],
-            'permission_callback' => function() {
-                return is_user_logged_in();
-            },
+            'permission_callback' => '__return_true',
         ]);
 
         register_rest_route(self::NAMESPACE, '/puzzle/complete', [

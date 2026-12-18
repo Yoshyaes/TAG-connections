@@ -519,6 +519,38 @@
   to { opacity: 1; transform: none; }
 }
 
+/* An answer the player missed, shown after a loss: dimmer than a solve,
+   no glow or light sweep, labelled "Missed" (never colour alone). During the
+   reveal each one drops in from above on its own beat. */
+#tag-connections-root .tc-bar.is-missed {
+  filter: saturate(0.7) brightness(0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+}
+#tag-connections-root .tc-bar.is-missed .tc-bar-sky { opacity: 0.35; }
+#tag-connections-root .tc-bar-missed {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(11, 15, 26, 0.78);
+  color: #FFFFFF;
+  letter-spacing: 0.12em;
+}
+#tag-connections-root .tc-bar.is-landing {
+  animation: tcMissedIn 520ms cubic-bezier(0.25, 1, 0.4, 1) both;
+}
+@keyframes tcMissedIn {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Loss: the toast that says the answers are coming. */
+#tag-connections-root .tag-toast-reveal {
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
 /* The group just solved: the bar lands with a little weight, a band of
    light sweeps across it, and its constellation draws itself star by star. */
 #tag-connections-root .tc-bar.is-fresh {
@@ -746,6 +778,15 @@
   color: var(--ink);
 }
 #tag-connections-root .tc-answer .tc-pips { color: rgba(11, 15, 26, 0.7); }
+#tag-connections-root .tc-answer.is-missed { filter: saturate(0.7) brightness(0.86); }
+#tag-connections-root .tc-answer-missed {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(11, 15, 26, 0.78);
+  color: #FFFFFF;
+  font: 700 9px/1.4 'Space Grotesk', sans-serif;
+  letter-spacing: 0.12em;
+}
 #tag-connections-root .tc-answer .tc-pips span { width: 6px; height: 6px; }
 #tag-connections-root .tc-answer-items {
   font-size: 12px;

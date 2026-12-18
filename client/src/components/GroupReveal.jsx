@@ -8,8 +8,13 @@ import { TierPips } from './Icons';
 //
 // `fresh` is true only for the group the player has just solved in this
 // visit: that bar gets the landing beat (drop, light sweep, its stars
-// lighting one by one). Bars restored from a saved game, and the answers
-// revealed after a loss, just fade in, staggered by `index`.
+// lighting one by one). Bars restored from a saved game just fade in,
+// staggered by `index`.
+//
+// `missed` marks a group the player did not find before running out of
+// lives: the answer is shown dimmer, with no glow, and labelled "Missed" so
+// it never reads as a solve. `landing` is a missed group being revealed in
+// this visit: it drops in on its own beat (the hook spaces them out).
 
 // One small star line per tier, in a 150x76 box (right-hand corner).
 const CONSTELLATIONS = {
@@ -19,7 +24,7 @@ const CONSTELLATIONS = {
   4: [[16, 54], [46, 26], [78, 50], [104, 18], [136, 36]],
 };
 
-export default function GroupReveal({ group, index, fresh = false }) {
+export default function GroupReveal({ group, index, fresh = false, missed = false, landing = false }) {
   const tier = tierOf(group.color);
   const n = tier ? tier.n : group.tier || 1;
   const pts = CONSTELLATIONS[n] || CONSTELLATIONS[1];
@@ -27,10 +32,10 @@ export default function GroupReveal({ group, index, fresh = false }) {
 
   return (
     <div
-      className={`tc-bar tc-bar-t${n}${fresh ? ' is-fresh' : ' is-restored'}`}
+      className={`tc-bar tc-bar-t${n}${fresh ? ' is-fresh' : landing ? ' is-landing' : ' is-restored'}${missed ? ' is-missed' : ''}`}
       style={{
         '--bar': tier ? tier.css : 'var(--accent-primary)',
-        animationDelay: fresh ? undefined : `${index * 120}ms`,
+        animationDelay: fresh || landing ? undefined : `${index * 120}ms`,
       }}
     >
       <svg className="tc-bar-sky" viewBox="0 0 150 76" aria-hidden="true" focusable="false">
@@ -40,10 +45,11 @@ export default function GroupReveal({ group, index, fresh = false }) {
             style={{ '--i': i }} />
         ))}
       </svg>
-      {tier && (
+      {(tier || missed) && (
         <span className="tc-bar-tier">
-          {tier.name}
-          <TierPips n={n} />
+          {missed && <span className="tc-bar-missed">Missed</span>}
+          {tier && tier.name}
+          {tier && <TierPips n={n} />}
         </span>
       )}
       <span className="tc-bar-name">{group.name}</span>

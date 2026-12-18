@@ -195,6 +195,29 @@ class TAG_Connections_REST_API {
         return 'tag_conn_miss_' . (int) $user_id . '_' . $date;
     }
 
+    // Who the server-side miss count belongs to: the account when signed in,
+    // otherwise a guest key built from a hash of the visitor's address, so a
+    // guest who loses can see the answers too (2026-12-18). Origin lock means
+    // only Cloudflare reaches the site, so CF-Connecting-IP is the visitor.
+    // A faked address only starts a fresh count at zero, so it gains nothing.
+    private static function miss_subject_key($date) {
+        $uid = get_current_user_id();
+        if ($uid > 0) {
+            return self::miss_key($uid, $date);
+        }
+        $ip = '';
+        foreach (['HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR'] as $h) {
+            if (!empty($_SERVER[$h]) && filter_var($_SERVER[$h], FILTER_VALIDATE_IP)) {
+                $ip = $_SERVER[$h];
+                break;
+            }
+        }
+        if ($ip === '') {
+            return '';
+        }
+        return 'tag_conn_miss_g' . substr(wp_hash('tc-guest|' . $ip), 0, 16) . '_' . $date;
+    }
+
     private static function has_result($user_id, $date) {
         global $wpdb;
         return (bool) $wpdb->get_var($wpdb->prepare(
@@ -384,9 +407,9 @@ class TAG_Connections_REST_API {
         $one_away = max($counts) === 3;
 
         // Server-side miss count, so /puzzle/reveal can require a real loss.
-        $uid = get_current_user_id();
-        if ($uid > 0) {
-            $mk = self::miss_key($uid, $puzzle_date);
+        // Guests are counted too, by a hashed address (see miss_subject_key).
+        $mk = self::miss_subject_key($puzzle_date);
+        if ($mk !== '') {
             set_transient($mk, (int) get_transient($mk) + 1, 2 * DAY_IN_SECONDS);
         }
 
@@ -412,9 +435,10 @@ class TAG_Connections_REST_API {
             return $access;
         }
         $uid = get_current_user_id();
+        $mk = self::miss_subject_key($puzzle_date);
         if (!current_user_can('manage_options')
-            && (int) get_transient(self::miss_key($uid, $puzzle_date)) < 4
-            && !self::has_result($uid, $puzzle_date)) {
+            && ($mk === '' || (int) get_transient($mk) < 4)
+            && !($uid > 0 && self::has_result($uid, $puzzle_date))) {
             return new WP_Error('forbidden', 'Finish the puzzle first.', ['status' => 403]);
         }
 

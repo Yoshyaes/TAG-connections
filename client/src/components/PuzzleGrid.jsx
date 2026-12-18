@@ -262,6 +262,9 @@ export default function PuzzleGrid({ date = null }) {
     shuffle,
     toast,
     solving,
+    revealing,
+    revealError,
+    retryReveal,
     isComplete,
     isFailed,
     isPlaying,
@@ -317,13 +320,16 @@ export default function PuzzleGrid({ date = null }) {
   const picked = selectedIds.length;
   const submitLabel = picked >= 4 ? 'Submit' : picked === 0 ? 'Pick 4' : `Pick ${4 - picked} more`;
 
-  // Show results modal when game ends
+  // Show results modal when game ends. On a loss it waits until the missed
+  // groups have landed on the board, and stays shut if they could not load
+  // (the board offers a retry instead).
+  const answersReady = isFailed && !revealing && !revealError;
   useEffect(() => {
-    if (isComplete || isFailed) {
+    if (isComplete || answersReady) {
       const timer = setTimeout(() => setShowResults(true), 1000);
       return () => clearTimeout(timer);
     }
-  }, [isComplete, isFailed]);
+  }, [isComplete, answersReady]);
 
   // First-time visitors get the rules automatically; everyone else can
   // reopen them via the "?" button.
@@ -405,6 +411,8 @@ export default function PuzzleGrid({ date = null }) {
             group={group}
             index={i < loadedCount ? i : Math.max(0, i - Math.max(loadedCount, foundCount))}
             fresh={i >= loadedCount && i < foundCount}
+            missed={isFailed && i >= foundCount}
+            landing={isFailed && i >= foundCount && i >= loadedCount}
           />
         </div>
       ))}
@@ -492,9 +500,26 @@ export default function PuzzleGrid({ date = null }) {
         </div>
       )}
 
+      {/* The answers could not be fetched after a loss: say so and offer a
+          retry, instead of a locked board with no way forward. */}
+      {revealError && (
+        <div className="tc-reveal-error w-full flex flex-col items-center gap-2 mt-2" role="alert">
+          <p className="text-[13px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+            Couldn't load the answers.
+          </p>
+          <button
+            type="button"
+            onClick={retryReveal}
+            className="tc-btn-steel tag-action-btn px-5 rounded-tile text-[14px] font-semibold"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
       {/* Post-game state: the results modal gets dismissed with no other way
           back in and no sense of when the next puzzle arrives. */}
-      {(isComplete || isFailed) && !showResults && (
+      {(isComplete || (isFailed && !revealing)) && !showResults && (
         <div className="w-full flex flex-col items-center gap-2 mt-2">
           <button
             type="button"

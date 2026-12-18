@@ -23,10 +23,16 @@ const MAX_SELECTED = 4;
 // how long each toast stays up. The toast is an overlay, so it can outlive
 // the lock without moving the grid.
 const WRONG_LOCK_MS = 500;
-const TOAST_MS = { oneAway: 1600, repeat: 1400 };
+const TOAST_MS = { oneAway: 1600, repeat: 1400, reveal: 1100 };
 // The four solved tiles slide together into the top row before the group
 // bar replaces them. 0 under reduced motion.
 const SOLVE_COLLAPSE_MS = 420;
+// After a loss the missed groups land one at a time, NYT style, this far
+// apart, so the player can read each answer. All at once under reduced motion.
+export const REVEAL_STEP_MS = 900;
+// The "Out of lives" toast gets the board to itself this long before the
+// first answer lands, so it never sits over an answer.
+const REVEAL_LEAD_MS = 1200;
 
 function getStorageKey(date) {
   return `tag_connections_${date}`;
@@ -76,6 +82,17 @@ export function usePuzzle(date = null) {
   const [toast, setToast] = useState(null);
   // The tiles of a just-solved group while they collapse, and its color.
   const [solving, setSolving] = useState(null);
+  // Loss reveal: true while the missed groups are landing one by one, and
+  // revealError when the answers could not be fetched (the board offers a
+  // retry instead of freezing).
+  const [revealing, setRevealing] = useState(false);
+  const [revealError, setRevealError] = useState(false);
+  const revealRunRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const toastTimerRef = useRef(0);
   const toastSeqRef = useRef(0);
   const [loading, setLoading] = useState(true);
@@ -122,6 +139,9 @@ export function usePuzzle(date = null) {
         setSelectedIds([]);
         setMistakes(0);
         setGuessHistory([]);
+        setRevealing(false);
+        setRevealError(false);
+        revealRunRef.current += 1;
         setGameState(GAME_STATES.IDLE);
         const data = date ? await fetchPuzzleByDate(date) : await fetchTodayPuzzle();
         setPuzzle(data);
@@ -129,6 +149,12 @@ export function usePuzzle(date = null) {
         // Check for saved game state
         const saved = loadGameState(data.puzzle_date);
         if (saved) {
+          // Four misses saved without a finished state (the page closed while
+          // the answers were coming in) is a loss.
+          if (saved.gameState !== GAME_STATES.COMPLETE && (saved.mistakes || 0) >= MAX_MISTAKES) {
+            saved.gameState = GAME_STATES.FAILED;
+            saved.selectedIds = [];
+          }
           if (saved.gameState === GAME_STATES.COMPLETE || saved.gameState === GAME_STATES.FAILED) {
             setItems(saved.items || []);
             setSolvedGroups(saved.solvedGroups || []);
@@ -204,37 +230,96 @@ export function usePuzzle(date = null) {
     setItems(prev => shuffleArray(prev));
   }, [gameState]);
 
-  const handleFail = useCallback(async (finalMistakes) => {
+  // Fetches every group and lands the ones the player missed, one at a time
+  // (all at once when `animate` is false or motion is reduced). Each missed
+  // group's tiles leave the grid as its bar lands. Returns true on success.
+  // The server only answers after four real misses (or a stored result).
+  const revealAnswers = useCallback(async ({ animate, record, finalMistakes }) => {
+    if (!puzzle) return false;
+    const run = ++revealRunRef.current;
+    const live = () => mountedRef.current && run === revealRunRef.current;
+    setRevealError(false);
+    setRevealing(true);
+    let result;
     try {
-      const result = await revealAllGroups(puzzle.puzzle_date);
-      // Add remaining unsolved groups
-      const solvedGroupIds = new Set(solvedGroups.map(g => g.id));
-      const remainingGroups = result.groups.filter(g => !solvedGroupIds.has(g.id));
-      const allGroups = [...solvedGroups, ...remainingGroups];
+      result = await revealAllGroups(puzzle.puzzle_date);
+    } catch (err) {
+      console.error('Reveal error:', err);
+      if (live()) {
+        setRevealError(true);
+        setRevealing(false);
+      }
+      return false;
+    }
+    if (!live()) return false;
 
+    const have = new Set(solvedGroups.map(g => g.id));
+    const missed = (result.groups || []).filter(g => !have.has(g.id));
+    const allGroups = [...solvedGroups, ...missed];
+    if (allGroups.length < (puzzle.group_count || 4)) {
+      // An answer set that does not finish the board is no use: offer the retry.
+      setRevealError(true);
+      setRevealing(false);
+      return false;
+    }
+    const step = animate && !reducedMotion() ? REVEAL_STEP_MS : 0;
+
+    if (step > 0) {
+      for (let k = 0; k < missed.length; k++) {
+        await new Promise(r => setTimeout(r, k === 0 ? REVEAL_LEAD_MS : step));
+        if (!live()) return false;
+        const g = missed[k];
+        const ids = new Set((g.items || []).map(i => i.id));
+        setSolvedGroups(prev => (prev.some(x => x.id === g.id) ? prev : [...prev, g]));
+        setItems(prev => prev.filter(it => !ids.has(it.id)));
+      }
+      // Let the last bar land before the results card opens.
+      await new Promise(r => setTimeout(r, step));
+      if (!live()) return false;
+    } else {
       setSolvedGroups(allGroups);
-      setItems([]);
-      setSelectedIds([]);
-      setGameState(GAME_STATES.FAILED);
+    }
+    setItems([]);
+    setRevealing(false);
 
+    if (record && isLoggedIn()) {
       const solveTime = startTimeRef.current
         ? Math.round((elapsedRef.current + Date.now() - startTimeRef.current) / 1000)
         : elapsedRef.current > 0 ? Math.round(elapsedRef.current / 1000) : null;
-
-      if (isLoggedIn()) {
-        completePuzzle({
-          puzzle_date: puzzle.puzzle_date,
-          solved: false,
-          mistakes: finalMistakes,
-          solve_time_secs: solveTime,
-          groups_order: allGroups.map(g => g.id),
-        }).catch(() => {});
-      }
-    } catch (err) {
-      console.error('Reveal error:', err);
-      setGameState(GAME_STATES.FAILED);
+      completePuzzle({
+        puzzle_date: puzzle.puzzle_date,
+        solved: false,
+        mistakes: finalMistakes,
+        solve_time_secs: solveTime,
+        groups_order: allGroups.map(g => g.id),
+      }).catch(() => {});
     }
+    return true;
   }, [puzzle, solvedGroups]);
+
+  // The game is lost as soon as the fourth miss lands: the state is FAILED
+  // (so a reload stays lost), the tiles lock, and the answers come in.
+  const handleFail = useCallback((finalMistakes) => {
+    setSelectedIds([]);
+    setGameState(GAME_STATES.FAILED);
+    showToast('Out of lives. Here are the answers.', 'reveal', TOAST_MS.reveal);
+    revealAnswers({ animate: true, record: true, finalMistakes });
+  }, [revealAnswers, showToast]);
+
+  // "Try again" after a failed reveal, and the quiet catch-up for a lost
+  // game saved before its answers arrived. Records the loss for a signed-in
+  // player, since the original reveal never got that far.
+  const retryReveal = useCallback(() => {
+    if (gameState !== GAME_STATES.FAILED) return;
+    revealAnswers({ animate: false, record: true, finalMistakes: mistakes });
+  }, [gameState, mistakes, revealAnswers]);
+
+  const groupTotal = puzzle ? (puzzle.group_count || 4) : 4;
+  const needsReveal = gameState === GAME_STATES.FAILED && !revealing && !revealError
+    && solvedGroups.length < groupTotal;
+  useEffect(() => {
+    if (needsReveal) retryReveal();
+  }, [needsReveal, retryReveal]);
 
   const submitSelection = useCallback(async () => {
     if (selectedIds.length !== MAX_SELECTED || !puzzle) return;
@@ -356,6 +441,9 @@ export function usePuzzle(date = null) {
     deselectAll,
     setSelection,
     shuffle,
+    revealing,
+    revealError,
+    retryReveal,
     isComplete: gameState === GAME_STATES.COMPLETE,
     isFailed: gameState === GAME_STATES.FAILED,
     isPlaying: gameState === GAME_STATES.PLAYING,

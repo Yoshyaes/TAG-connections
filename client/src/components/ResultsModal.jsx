@@ -70,6 +70,9 @@ export default function ResultsModal({ puzzle, solvedGroups, mistakes, guessHist
 
   const me = myName();
   const lives = Math.max(0, MAX_MISTAKES - mistakes);
+  // Groups the player found come first in solvedGroups; the rest were
+  // revealed after the loss.
+  const foundCount = (guessHistory || []).filter(g => g.correct).length;
   const mine = me && board && board.entries ? board.entries.find(e => e.display_name === me) : null;
   const myTime = solved && mine ? fmtTime(mine.solve_time_secs) : null;
   const heading = solved ? (mistakes === 0 ? 'Perfect!' : 'Nice Work!') : 'So Close';
@@ -135,10 +138,11 @@ export default function ResultsModal({ puzzle, solvedGroups, mistakes, guessHist
                   return (
                     <div
                       key={g.id}
-                      className="tc-answer"
+                      className={`tc-answer${i >= foundCount ? ' is-missed' : ''}`}
                       style={{ '--bar': t ? t.css : 'var(--accent-primary)', '--d': `${i * 80}ms` }}
                     >
                       <span className="tc-answer-name">
+                        {i >= foundCount && <span className="tc-answer-missed">Missed</span>}
                         {g.name}
                         {t && <TierPips n={t.n} />}
                       </span>

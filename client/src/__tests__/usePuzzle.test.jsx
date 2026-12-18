@@ -4,11 +4,15 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 // 16 items, groups of four by id: 1-4, 5-8, 9-12, 13-16.
 const ITEMS = Array.from({ length: 16 }, (_, i) => ({ id: i + 1, text: `Item ${i + 1}` }));
 const groupOf = (id) => Math.ceil(id / 4);
+const ALL_GROUPS = [1, 2, 3, 4].map(n => ({
+  id: `g${n}`, name: `Group ${n}`, tier: n, color: 'green',
+  items: [1, 2, 3, 4].map(k => ({ id: (n - 1) * 4 + k, text: `Item ${(n - 1) * 4 + k}` })),
+}));
 
 vi.mock('../lib/api', () => ({
   fetchTodayPuzzle: vi.fn(async () => ({ id: 7, puzzle_date: '2026-10-25', items: ITEMS, group_count: 4 })),
   fetchPuzzleByDate: vi.fn(),
-  revealAllGroups: vi.fn(async () => ({ groups: [] })),
+  revealAllGroups: vi.fn(async () => ({ groups: ALL_GROUPS })),
   completePuzzle: vi.fn(async () => ({})),
   isLoggedIn: () => false,
   submitGuess: vi.fn(async (_date, ids) => {
@@ -42,6 +46,7 @@ describe('usePuzzle touch redesign', () => {
   beforeEach(() => {
     localStorage.clear();
     api.submitGuess.mockClear();
+    api.revealAllGroups.mockClear();
     vi.useRealTimers();
   });
 
@@ -115,5 +120,83 @@ describe('usePuzzle touch redesign', () => {
     expect(result.current.selectedIds).toEqual([1, 2, 3, 4]);
     act(() => { result.current.toggleTile(5); });
     expect(result.current.selectedIds).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('usePuzzle loss reveal', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    api.submitGuess.mockClear();
+    api.revealAllGroups.mockClear();
+    vi.useRealTimers();
+  });
+
+  async function loseWithOneFound(result) {
+    pick(result, [1, 2, 3, 4]);
+    await act(async () => { await result.current.submitSelection(); });
+    await waitFor(() => expect(result.current.solvedGroups).toHaveLength(1));
+    await waitFor(() => expect(result.current.isPlaying).toBe(true));
+    const wrongSets = [[5, 9, 13, 6], [7, 10, 14, 11], [8, 12, 15, 16], [5, 10, 15, 8]];
+    for (const set of wrongSets) {
+      act(() => { result.current.deselectAll(); });
+      pick(result, set);
+      await act(async () => { await result.current.submitSelection(); });
+      if (set !== wrongSets[3]) await waitFor(() => expect(result.current.isPlaying).toBe(true));
+    }
+  }
+
+  it('lands the missed groups one at a time after the fourth miss', async () => {
+    const { result } = await ready();
+    await loseWithOneFound(result);
+    await waitFor(() => expect(result.current.isFailed).toBe(true));
+    expect(result.current.toast && result.current.toast.text).toBe('Out of lives. Here are the answers.');
+    // Part way through, some but not all missed groups are on the board,
+    // and their tiles have left the grid.
+    await waitFor(() => expect(result.current.solvedGroups.length).toBeGreaterThan(1), { timeout: 3000 });
+    expect(result.current.revealing).toBe(true);
+    expect(result.current.items.length).toBe(16 - 4 * result.current.solvedGroups.length);
+    await waitFor(() => expect(result.current.revealing).toBe(false), { timeout: 6000 });
+    expect(result.current.solvedGroups.map(g => g.id)).toEqual(['g1', 'g2', 'g3', 'g4']);
+    expect(result.current.items).toEqual([]);
+    expect(result.current.revealError).toBe(false);
+    expect(api.revealAllGroups).toHaveBeenCalledTimes(1);
+  }, 15000);
+
+  it('a failed reveal offers a retry that fills in the answers', async () => {
+    api.revealAllGroups.mockRejectedValueOnce(Object.assign(new Error('Finish the puzzle first.'), { status: 403 }));
+    const { result } = await ready();
+    await loseWithOneFound(result);
+    await waitFor(() => expect(result.current.revealError).toBe(true), { timeout: 4000 });
+    expect(result.current.isFailed).toBe(true);
+    expect(result.current.solvedGroups).toHaveLength(1);
+    await act(async () => { result.current.retryReveal(); });
+    await waitFor(() => expect(result.current.solvedGroups).toHaveLength(4));
+    expect(result.current.revealError).toBe(false);
+    expect(result.current.items).toEqual([]);
+  }, 15000);
+
+  it('a lost game saved before its answers arrived fills them in on reload', async () => {
+    localStorage.setItem('tag_connections_2026-10-25', JSON.stringify({
+      items: ITEMS.slice(4), selectedIds: [5, 9, 13, 6],
+      solvedGroups: [ALL_GROUPS[0]], mistakes: 4,
+      guessHistory: [{ ids: [1, 2, 3, 4], correct: true }], gameState: 'SUBMITTED',
+    }));
+    const hook = renderHook(() => usePuzzle());
+    await waitFor(() => expect(hook.result.current.isFailed).toBe(true));
+    await waitFor(() => expect(hook.result.current.solvedGroups).toHaveLength(4));
+    expect(hook.result.current.items).toEqual([]);
+    expect(hook.result.current.selectedIds).toEqual([]);
+    expect(api.revealAllGroups).toHaveBeenCalledTimes(1);
+  });
+
+  it('a finished loss does not ask for the answers again', async () => {
+    localStorage.setItem('tag_connections_2026-10-25', JSON.stringify({
+      items: [], selectedIds: [], solvedGroups: ALL_GROUPS, mistakes: 4,
+      guessHistory: [{ ids: [1, 2, 3, 4], correct: true }], gameState: 'FAILED',
+    }));
+    const hook = renderHook(() => usePuzzle());
+    await waitFor(() => expect(hook.result.current.isFailed).toBe(true));
+    await new Promise(r => setTimeout(r, 50));
+    expect(api.revealAllGroups).not.toHaveBeenCalled();
   });
 });
